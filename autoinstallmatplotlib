@@ -1,0 +1,76 @@
+import tkinter as tk
+from tkinter import messagebox, scrolledtext
+import subprocess
+import threading
+import os
+import sys
+
+class PackageInstaller:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("Python 套件自動安裝器 (穩定版)")
+        self.root.geometry("500x450")
+
+        tk.Label(root, text="準備安裝：matplotlib, numpy", font=("Arial", 12, "bold"), pady=10).pack()
+
+        self.install_btn = tk.Button(root, text="開始自動安裝", command=self.start_thread, 
+                                     bg="#28a745", fg="white", font=("Arial", 10), padx=20)
+        self.install_btn.pack(pady=10)
+
+        self.log_area = scrolledtext.ScrolledText(root, width=60, height=15, font=("Consolas", 9))
+        self.log_area.pack(pady=10, padx=10)
+        self.log_area.insert(tk.END, "等待操作...\n")
+
+    def log(self, message):
+        self.log_area.insert(tk.END, message + "\n")
+        self.log_area.see(tk.END)
+
+    def run_install(self):
+        self.install_btn.config(state=tk.DISABLED)
+        packages = ["numpy", "matplotlib"]
+        
+        # --- 核心修正：強制指向你的 Python 安裝路徑 ---
+        python_path = r"C:\Users\user\AppData\Local\Programs\Python\Python313\python.exe"
+        
+        for pkg in packages:
+            self.log(f"正在安裝 {pkg}...")
+            try:
+                # 使用完整路徑，並加上 shell=True 與 CREATE_NO_WINDOW
+                # 這樣就不會誤觸 .exe 自己，而是直接找真正的 Python
+                process = subprocess.Popen(
+                    f'"{python_path}" -m pip install {pkg}',
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    shell=True,
+                    text=True,
+                    creationflags=0x08000000 
+                )
+                
+                output_found = False
+                if process.stdout:
+                    for line in process.stdout:
+                        output_found = True
+                        self.log(f"  > {line.strip()}")
+                
+                process.wait()
+                if process.returncode == 0:
+                    self.log(f"✅ {pkg} 安裝成功！")
+                else:
+                    self.log(f"❌ {pkg} 安裝失敗，代碼: {process.returncode}")
+            except Exception as e:
+                self.log(f"❌ 發生異常: {str(e)}")
+
+        messagebox.showinfo("完成", "程序執行結束！")
+        self.install_btn.config(state=tk.NORMAL)
+
+    def start_thread(self):
+        t = threading.Thread(target=self.run_install)
+        t.daemon = True
+        t.start()
+
+if __name__ == "__main__":
+    # 在這個版本中，我們不再使用 multiprocessing
+    # 直接啟動 GUI 即可
+    root = tk.Tk()
+    app = PackageInstaller(root)
+    root.mainloop()
